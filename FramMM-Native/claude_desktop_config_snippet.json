@@ -1,0 +1,13 @@
+{
+    "mcpServers": {
+        "notebooklm": {
+            "command": "uvx",
+            "args": [
+                "notebooklm-mcp"
+            ],
+            "env": {
+                "GOOGLE_ACCOUNT_CREDENTIAL": "g.a0006Ag5PtXUyY3JTDEJLgruvXgl4xTOff73dI2Q0lNlp00c3ByOH7N-LhUM9uO21pi071gr3gACgYKAVUSARcSFQHGX2MiQzDvG2e-cwhy-Ay_gcU-6BoVAUF8yKp3UdPtA8gYOs6_gG9snAg_0076"
+            }
+        }
+    }
+}

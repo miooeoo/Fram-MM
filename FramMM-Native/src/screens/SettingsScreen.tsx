@@ -15,6 +15,7 @@ import { useDevices } from '../context/DeviceContext';
 import { useBusiness } from '../context/BusinessContext';
 import BusinessEditModal from '../components/BusinessEditModal';
 import InsightCard from '../components/InsightCard';
+import SubscriptionGuard from '../components/SubscriptionGuard';
 
 /**
  * 설정 화면 - 기기 제어, 알림, 자동화 설정
@@ -211,7 +212,9 @@ const SettingsScreen: React.FC = () => {
 
                         {/* Insight Card */}
                         <View style={{ marginTop: spacing.lg }}>
-                            <InsightCard onPress={() => { }} />
+                            <SubscriptionGuard lockMessage="AI 기반 맞춤형 경영 인사이트 분석 기능은 프리미엄 구독자에게만 제공됩니다.">
+                                <InsightCard onPress={() => { }} />
+                            </SubscriptionGuard>
                         </View>
                     </View>
                 )}

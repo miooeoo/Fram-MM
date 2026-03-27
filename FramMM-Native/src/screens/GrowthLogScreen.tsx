@@ -75,7 +75,26 @@ const GrowthLogScreen: React.FC = () => {
         }
     };
 
-    // Load data when date changes
+    // Fetch all dates with logs for calendar markers
+    const fetchMarkedDates = async () => {
+        try {
+            const dates = await api.logs.getMarkedDates();
+            const newMarks: any = {};
+            dates.forEach(date => {
+                newMarks[date] = { marked: true, dotColor: colors.primary };
+            });
+            setMarkedDates(newMarks);
+        } catch (error) {
+            console.error('Failed to fetch marked dates', error);
+        }
+    };
+
+    // Load marked dates on mount
+    React.useEffect(() => {
+        fetchMarkedDates();
+    }, []);
+
+    // Load log data when selected date changes
     React.useEffect(() => {
         const unsubscribe = () => { };
         fetchLogs(selectedDate);
@@ -105,7 +124,7 @@ const GrowthLogScreen: React.FC = () => {
 
     const handleAddLog = async (newLog: any) => {
         try {
-            // Save to Supabase
+            // Save to DB
             await api.logs.create({
                 ...newLog,
                 date: selectedDate
@@ -113,6 +132,7 @@ const GrowthLogScreen: React.FC = () => {
 
             // Refresh Local List
             await fetchLogs(selectedDate);
+            await fetchMarkedDates(); // Refresh calendar markers
 
             // Link with Dashboard Alerts
             if (newLog.type === 'task') {

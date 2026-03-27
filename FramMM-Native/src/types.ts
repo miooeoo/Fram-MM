@@ -40,6 +40,8 @@ export interface CCTVData {
 }
 
 export type RootStackParamList = {
+    Login: undefined;
+    Subscription: undefined;
     MainTabs: undefined;
     Dashboard: undefined;
     GrowthLog: undefined;
@@ -58,6 +60,24 @@ export type MainTabParamList = {
     GrowthLog: undefined;
     Settings: undefined;
 };
+
+// ============================================
+// 구독 & 사용자 프로필 타입
+// ============================================
+
+export type SubscriptionStatus = 'active' | 'expired' | 'cancelled' | 'none';
+
+export interface UserProfile {
+    uid: string;
+    email: string;
+    name: string;
+    phone?: string;
+    created_at: string;
+    subscription_status: SubscriptionStatus;
+    paypal_subscription_id?: string;
+    next_billing_date?: string;
+    plan_id?: string;
+}
 
 // ============================================
 // Device & Sensor Types

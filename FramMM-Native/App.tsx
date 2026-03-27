@@ -5,17 +5,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppNavigator from './src/navigation/AppNavigator';
 import { DeviceProvider } from './src/context/DeviceContext';
 import { BusinessProvider } from './src/context/BusinessContext';
+import { SubscriptionProvider } from './src/context/SubscriptionContext';
 
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <DeviceProvider>
-          <BusinessProvider>
-            <StatusBar style="light" />
-            <AppNavigator />
-          </BusinessProvider>
-        </DeviceProvider>
+        <SubscriptionProvider>
+          <DeviceProvider>
+            <BusinessProvider>
+              <StatusBar style="light" />
+              <AppNavigator />
+            </BusinessProvider>
+          </DeviceProvider>
+        </SubscriptionProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

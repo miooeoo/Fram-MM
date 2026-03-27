@@ -25,6 +25,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../theme';
 import api from '../services/api';
 import OCRScanModal from '../components/OCRScanModal';
+import SubscriptionGuard from '../components/SubscriptionGuard';
 
 // Theme compatibility mapping
 const theme = {
@@ -282,13 +283,15 @@ export default function FeedScanScreen({ route, navigation }: FeedScanScreenProp
                 </View>
 
                 {/* AI 성분표 스캔 버튼 */}
-                <TouchableOpacity
-                    style={styles.ocrScanButton}
-                    onPress={() => setShowOCRModal(true)}
-                >
-                    <MaterialCommunityIcons name="scan-helper" size={24} color="#fff" />
-                    <Text style={styles.ocrScanButtonText}>📷 성분표 촬영 (AI 스캔)</Text>
-                </TouchableOpacity>
+                <SubscriptionGuard lockMessage="AI 기반 성분표 자동 스캔 및 결핍 분석 기능은 프리미엄 요금제에서 제공됩니다.">
+                    <TouchableOpacity
+                        style={styles.ocrScanButton}
+                        onPress={() => setShowOCRModal(true)}
+                    >
+                        <MaterialCommunityIcons name="scan-helper" size={24} color="#fff" />
+                        <Text style={styles.ocrScanButtonText}>📷 성분표 촬영 (AI 스캔)</Text>
+                    </TouchableOpacity>
+                </SubscriptionGuard>
 
                 {isAnalyzing && (
                     <View style={styles.analyzingContainer}>

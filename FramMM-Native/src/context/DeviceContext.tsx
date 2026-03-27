@@ -1,17 +1,19 @@
 /** 
- * 기기 제어 Context (실제 API 연동 버전)
+ * 기기 제어 Context (Firebase 연동 버전)
  * 
  * 이 Context는 다음 기능을 제공합니다:
  * 1. 기기 상태 관리 (전역 및 수조별)
- * 2. 기기 제어 함수 (API 연동)
- * 3. 실시간 상태 업데이트 (WebSocket)
+ * 2. 기기 제어 함수 (Firestore API 연동)
+ * 3. 실시간 상태 업데이트 (Firestore onSnapshot)
  * 4. 오프라인 시 로컬 상태 관리
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Alert as RNAlert } from 'react-native';
-import { api, realtime } from '../services/api';
+import { api, realtimeConnection } from '../services/api';
+import { auth } from '../lib/firebase';
 import { DeviceType, DeviceStatus, DeviceLog } from '../types';
+import { onAuthStateChanged } from 'firebase/auth';
 
 // ============================================
 // 타입 정의
@@ -68,7 +70,7 @@ interface DeviceContextType {
     logs: DeviceLogEntry[];
     isLoading: boolean;
     isOnline: boolean;
-    farmConditions: FarmConditions; // [NEW]
+    farmConditions: FarmConditions;
 
     // 전역 기기 제어
     setGlobalDevice: (device: keyof DeviceState, value: boolean) => Promise<void>;
@@ -87,7 +89,7 @@ interface DeviceContextType {
     // 데이터 새로고침
     refreshDeviceStatus: (tankId: string) => Promise<void>;
 
-    // 조건 업데이트 [NEW]
+    // 조건 업데이트
     updateCondition: (key: keyof FarmConditions, value: any) => void;
 }
 
@@ -141,14 +143,15 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [logs, setLogs] = useState<DeviceLogEntry[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isOnline, setIsOnline] = useState(true);
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-    // [NEW] Farm Conditions State
+    // Farm Conditions State
     const [farmConditions, setFarmConditions] = useState<FarmConditions>({
-        nitriteAlert: true, // Start with Nitrite Alert ON
-        tank3Status: 'critical' // Start with Tank 3 Critical
+        nitriteAlert: true,
+        tank3Status: 'critical'
     });
 
-    // 로그 추가 헬퍼 (as before)
+    // 로그 추가 헬퍼
     const addLog = useCallback((entry: Omit<DeviceLogEntry, 'id' | 'timestamp'>) => {
         const newLog: DeviceLogEntry = {
             ...entry,
@@ -158,10 +161,21 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setLogs(prev => [newLog, ...prev].slice(0, 100));  // 최대 100개
     }, []);
 
-
-
-    // 설정 불러오기
+    // ============================================
+    // Firebase 인증 상태 감시
+    // ============================================
     useEffect(() => {
+        const unsub = onAuthStateChanged(auth, (user) => {
+            setIsAuthenticated(!!user);
+        });
+        return unsub;
+    }, []);
+
+    // ============================================
+    // 설정 불러오기 (인증된 경우에만)
+    // ============================================
+    useEffect(() => {
+        if (!isAuthenticated) return;
 
         const loadSettings = async () => {
             try {
@@ -170,11 +184,43 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     setSettings(prev => ({ ...prev, ...savedSettings }));
                 }
             } catch (e) {
-                console.log('Failed to load settings', e);
+                console.log('설정 불러오기 실패:', e);
             }
         };
         loadSettings();
-    }, []);
+    }, [isAuthenticated]);
+
+    // ============================================
+    // Firestore 실시간 리스너 (알림 감시)
+    // ============================================
+    useEffect(() => {
+        if (!isAuthenticated) return;
+
+        // Firestore onSnapshot으로 알림 실시간 감시
+        const unsubAlerts = realtimeConnection.subscribeAlerts((alert) => {
+            console.log('🔔 실시간 경보:', alert);
+
+            // 긴급 경보인 경우 알림
+            if (alert.severity === 'critical') {
+                RNAlert.alert(
+                    '🚨 긴급 경보',
+                    alert.message,
+                    [
+                        { text: '확인', style: 'cancel' },
+                        {
+                            text: '즉시 대응',
+                            style: 'destructive',
+                            onPress: () => activateOxygenPump(alert.tank_id)
+                        }
+                    ]
+                );
+            }
+        });
+
+        return () => {
+            if (unsubAlerts) unsubAlerts();
+        };
+    }, [isAuthenticated]);
 
     // ============================================
     // 기기 제어 함수
@@ -193,8 +239,6 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setGlobalDevices(prev => ({ ...prev, [device]: value }));
 
         try {
-            // 모든 수조에 명령 전송 (실제로는 전역 엔드포인트가 있으면 그것을 사용)
-            // 여기서는 첫 번째 수조에만 전송 (데모)
             await api.devices.control('tank_01', apiDeviceType, value ? 'on' : 'off');
 
             addLog({
@@ -205,10 +249,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             });
 
         } catch (error) {
-            // [DEMO MODE] 실패 시 롤백하지 않음 (UI 반영 유지)
-            // setGlobalDevices(prev => ({ ...prev, [device]: !value }));
-            console.log('데모 모드: 서버 연결 실패 (UI 상태 유지)');
-            // RNAlert.alert('오류', '기기 제어에 실패했습니다. 네트워크를 확인해주세요.');
+            console.log('기기 제어 실패 (UI 상태 유지):', error);
         } finally {
             setIsLoading(false);
         }
@@ -248,18 +289,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             });
 
         } catch (error) {
-            // [DEMO MODE] 실패 시 롤백하지 않음
-            /*
-            setTankDevices(prev => ({
-                ...prev,
-                [tankId]: {
-                    ...(prev[tankId] || defaultDeviceState),
-                    [device]: !value,
-                },
-            }));
-            */
-            console.log('데모 모드: 서버 연결 실패 (UI 상태 유지)');
-            // RNAlert.alert('오류', '기기 제어에 실패했습니다.');
+            console.log('기기 제어 실패 (UI 상태 유지):', error);
         } finally {
             setIsLoading(false);
         }
@@ -282,7 +312,6 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     },
                 }));
             } else {
-                // 전역 산소 공급
                 setGlobalDevices(prev => ({ ...prev, oxygenPump: true }));
             }
 
@@ -299,9 +328,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             console.log('✅ 산소 공급기 가동됨');
 
         } catch (error) {
-            console.log('데모 모드: 산소 공급기 가동 시뮬레이션 (API 실패 무시)');
-            // 실패하더라도 UI상으로는 켜진 상태 유지 (위에서 이미 setTankDevices 했음)
-            // RNAlert.alert('오류', '산소 공급기 가동에 실패했습니다.');
+            console.log('산소 공급기 가동 실패:', error);
         } finally {
             setIsLoading(false);
         }
@@ -313,7 +340,6 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const activateEmergencyStop = useCallback(async () => {
         setIsLoading(true);
 
-        // Optimistic UI Update: 모든 기기 정지 상태로 업데이트 (API 실패 시에도 적용)
         const stoppedState: DeviceState = {
             ...defaultDeviceState,
             emergencyStop: true,
@@ -334,8 +360,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             RNAlert.alert('비상 정지', '모든 기기가 정지되었습니다.');
 
         } catch (error) {
-            console.log('데모 모드: 비상 정지 시뮬레이션');
-            // RNAlert.alert('오류', '비상 정지에 실패했습니다. 수동으로 기기를 확인해주세요.');
+            console.log('비상 정지 실패:', error);
         } finally {
             setIsLoading(false);
         }
@@ -347,12 +372,9 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const feedAll = useCallback(async () => {
         setIsLoading(true);
 
-        // Optimistic UI Update: 즉시 켜짐 상태 반영
         setGlobalDevices(prev => ({ ...prev, feeder: true }));
 
         try {
-            // 모든 수조에 급이 명령
-            // 실제로는 서버에서 모든 수조의 급이기를 제어
             await api.devices.control('tank_01', 'feeder', 'on');
 
             addLog({
@@ -362,14 +384,13 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 message: '전체 수조 급이 실행',
             });
 
-            // 급이는 일시적이므로 3초 후 자동 정지
+            // 급이는 일시적이므로 5초 후 자동 정지
             setTimeout(() => {
                 setGlobalDevices(prev => ({ ...prev, feeder: false }));
             }, 5000);
 
         } catch (error) {
-            console.log('데모 모드: 급이 시뮬레이션');
-            // RNAlert.alert('오류', '급이에 실패했습니다.');
+            console.log('급이 실패:', error);
         } finally {
             setIsLoading(false);
         }
@@ -381,8 +402,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const updateSettings = useCallback(async (newSettings: Partial<AppSettings>) => {
         setSettings(prev => {
             const updated = { ...prev, ...newSettings };
-            // 비동기로 저장 (UI is optimistic)
-            api.settings.update(updated).catch(err => console.error('Failed to save settings:', err));
+            api.settings.update(updated).catch(err => console.error('설정 저장 실패:', err));
             return updated;
         });
     }, []);
@@ -394,7 +414,6 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         try {
             const response = await api.devices.getStatus(tankId);
 
-            // API 응답을 Context 형식으로 변환
             const deviceState: Partial<DeviceState> = {};
             for (const [type, status] of Object.entries(response.devices) as [string, { id: string; name: string; isOnline: boolean; isActive: boolean; lastSeen: string }][]) {
                 const contextKey = Object.entries(deviceTypeMap).find(
@@ -416,50 +435,14 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
     }, []);
 
-    // [NEW] Update Condition
+    // 조건 업데이트
     const updateCondition = useCallback((key: keyof FarmConditions, value: any) => {
         setFarmConditions(prev => ({ ...prev, [key]: value }));
     }, []);
 
-    // ... (existing functions)
-
     // ============================================
     // Context 값
     // ============================================
-
-
-    // WebSocket 연결 및 실시간 업데이트 (Defined here to access activateOxygenPump)
-    useEffect(() => {
-
-        // WebSocket 연결
-        realtime.connect();
-
-        // 경보 수신 리스너
-        const unsubscribeAlerts = realtime.subscribe('alerts', (alert) => {
-            console.log('실시간 경보:', alert);
-
-            // 긴급 경보인 경우 알림
-            if (alert.severity === 'critical') {
-                RNAlert.alert(
-                    '🚨 긴급 경보',
-                    alert.message,
-                    [
-                        { text: '확인', style: 'cancel' },
-                        {
-                            text: '즉시 대응',
-                            style: 'destructive',
-                            onPress: () => activateOxygenPump(alert.tankId)
-                        }
-                    ]
-                );
-            }
-        });
-
-        return () => {
-            unsubscribeAlerts();
-            realtime.disconnect();
-        };
-    }, [activateOxygenPump]);
 
     const value: DeviceContextType = {
         globalDevices,
@@ -468,7 +451,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         logs,
         isLoading,
         isOnline,
-        farmConditions, // [NEW]
+        farmConditions,
         setGlobalDevice,
         setTankDevice,
         activateOxygenPump,
@@ -476,7 +459,7 @@ export const DeviceProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         feedAll,
         updateSettings,
         refreshDeviceStatus,
-        updateCondition, // [NEW]
+        updateCondition,
     };
 
     return (

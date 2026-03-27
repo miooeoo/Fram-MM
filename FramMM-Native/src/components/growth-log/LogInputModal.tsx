@@ -98,6 +98,7 @@ const LogInputModal: React.FC<LogInputModalProps> = ({ visible, onClose, selecte
         } else if (activeTab === 'water') {
             data = {
                 type: 'water',
+                tanks: selectedTanks,
                 temp: waterTemp,
                 do: waterDO,
                 ph: waterPH,
@@ -109,6 +110,7 @@ const LogInputModal: React.FC<LogInputModalProps> = ({ visible, onClose, selecte
             if (selectedTasks.length === 0) return;
             data = {
                 type: 'task',
+                tanks: selectedTanks,
                 tasks: selectedTasks,
                 time: formatTime(taskTime),
                 title: '작업 완료',
@@ -118,6 +120,7 @@ const LogInputModal: React.FC<LogInputModalProps> = ({ visible, onClose, selecte
             if (!harvestAmount || !harvestPrice) return;
             data = {
                 type: 'harvest',
+                tanks: selectedTanks,
                 amount: harvestAmount,
                 price: harvestPrice,
                 buyer: buyer,
@@ -230,6 +233,29 @@ const LogInputModal: React.FC<LogInputModalProps> = ({ visible, onClose, selecte
                     </View>
 
                     <ScrollView style={styles.contentScroll} showsVerticalScrollIndicator={false}>
+                        {/* Global Tank Selector */}
+                        <View style={{ marginBottom: spacing.lg }}>
+                            <Text style={styles.label}>대상 수조</Text>
+                            <View style={styles.chipContainer}>
+                                {['1', '2', '3', '4'].map((id) => (
+                                    <TouchableOpacity
+                                        key={id}
+                                        style={[
+                                            styles.chip,
+                                            selectedTanks.includes(id) && styles.chipActive
+                                        ]}
+                                        onPress={() => toggleTank(id)}
+                                    >
+                                        <Text style={[
+                                            styles.chipText,
+                                            selectedTanks.includes(id) && styles.chipTextActive
+                                        ]}>
+                                            {id}호지
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </View>
                         {/* FEED TAB */}
                         {activeTab === 'feed' && (
                             <View style={styles.formSection}>
@@ -247,27 +273,6 @@ const LogInputModal: React.FC<LogInputModalProps> = ({ visible, onClose, selecte
                                         autoFocus
                                     />
                                     <Text style={styles.unitText}>kg</Text>
-                                </View>
-
-                                <Text style={styles.label}>대상 수조</Text>
-                                <View style={styles.chipContainer}>
-                                    {['1', '2', '3', '4'].map((id) => (
-                                        <TouchableOpacity
-                                            key={id}
-                                            style={[
-                                                styles.chip,
-                                                selectedTanks.includes(id) && styles.chipActive
-                                            ]}
-                                            onPress={() => toggleTank(id)}
-                                        >
-                                            <Text style={[
-                                                styles.chipText,
-                                                selectedTanks.includes(id) && styles.chipTextActive
-                                            ]}>
-                                                {id}호지
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
                                 </View>
                             </View>
                         )}

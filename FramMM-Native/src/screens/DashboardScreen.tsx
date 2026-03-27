@@ -25,6 +25,7 @@ import { useDevices } from '../context/DeviceContext';
 import SaltDosingModal from '../components/SaltDosingModal';
 import DOPredictionChart from '../components/DOPredictionChart';
 import AlertListModal, { AlertItem } from '../components/AlertListModal';
+import SubscriptionGuard from '../components/SubscriptionGuard';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -421,22 +422,24 @@ const DashboardScreen: React.FC = () => {
                 {/* BFT 특화 기능 - 우선 순위 상향 */}
                 <View style={styles.bftSection}>
                     <Text style={styles.bftSectionTitle}>🧫 BFT 특화 기능</Text>
-                    <View style={styles.bftButtonRow}>
-                        <TouchableOpacity
-                            style={[styles.bftButton, { backgroundColor: '#D97706' }]}
-                            onPress={() => navigation.navigate('DemoSimulation')}
-                        >
-                            <MaterialCommunityIcons name="bacteria" size={22} color="#fff" />
-                            <Text style={styles.bftButtonText}>C/N 비율{'\n'}시뮬레이션</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.bftButton, { backgroundColor: colors.primary }]}
-                            onPress={() => navigation.navigate('FeedScan', { tankId: '1', tankName: '1번 수조' })}
-                        >
-                            <MaterialCommunityIcons name="scan-helper" size={22} color="#fff" />
-                            <Text style={styles.bftButtonText}>사료 성분표{'\n'}AI 스캔</Text>
-                        </TouchableOpacity>
-                    </View>
+                    <SubscriptionGuard lockMessage="BFT 특화 기능은 프리미엄 구독자만 이용하실 수 있습니다.\n물오름팜의 강력한 AI를 활용해보세요!">
+                        <View style={styles.bftButtonRow}>
+                            <TouchableOpacity
+                                style={[styles.bftButton, { backgroundColor: '#D97706' }]}
+                                onPress={() => navigation.navigate('DemoSimulation')}
+                            >
+                                <MaterialCommunityIcons name="bacteria" size={22} color="#fff" />
+                                <Text style={styles.bftButtonText}>C/N 비율{'\n'}시뮬레이션</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.bftButton, { backgroundColor: colors.primary }]}
+                                onPress={() => navigation.navigate('FeedScan', { tankId: '1', tankName: '1번 수조' })}
+                            >
+                                <MaterialCommunityIcons name="scan-helper" size={22} color="#fff" />
+                                <Text style={styles.bftButtonText}>사료 성분표{'\n'}AI 스캔</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </SubscriptionGuard>
                 </View>
 
                 <View style={styles.sectionHeader}>

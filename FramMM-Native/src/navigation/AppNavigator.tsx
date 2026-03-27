@@ -2,10 +2,11 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { RootStackParamList, MainTabParamList } from '../types';
 import { colors } from '../theme';
+import { useSubscription } from '../context/SubscriptionContext';
 
 import DashboardScreen from '../screens/DashboardScreen';
 import TankDetailScreen from '../screens/TankDetailScreen';
@@ -15,6 +16,8 @@ import SettingsScreen from '../screens/SettingsScreen';
 import BusinessReportScreen from '../screens/BusinessReportScreen';
 import DemoSimulationScreen from '../screens/DemoSimulation';
 import FeedScanScreen from '../screens/FeedScanScreen';
+import LoginScreen from '../screens/LoginScreen';
+import SubscriptionScreen from '../screens/SubscriptionScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -84,6 +87,16 @@ function MainTabNavigator() {
 };
 
 export default function AppNavigator() {
+    const { user, isSubscribed, isAuthLoading } = useSubscription();
+
+    if (isAuthLoading) {
+        return (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
+                <ActivityIndicator size="large" color="#4fc3f7" />
+            </View>
+        );
+    }
+
     return (
         <NavigationContainer>
             <Stack.Navigator
@@ -92,35 +105,42 @@ export default function AppNavigator() {
                     contentStyle: { backgroundColor: colors?.surface?.dark || '#000' },
                 }}
             >
-                <Stack.Screen name="MainTabs" component={MainTabNavigator} />
-                <Stack.Screen
-                    name="TankDetail"
-                    component={TankDetailScreen}
-                    options={{
-                        animation: 'slide_from_right',
-                    }}
-                />
-                <Stack.Screen
-                    name="BusinessReport"
-                    component={BusinessReportScreen}
-                    options={{
-                        animation: 'slide_from_right',
-                    }}
-                />
-                <Stack.Screen
-                    name="DemoSimulation"
-                    component={DemoSimulationScreen}
-                    options={{
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen
-                    name="FeedScan"
-                    component={FeedScanScreen}
-                    options={{
-                        animation: 'slide_from_right',
-                    }}
-                />
+                {!user ? (
+                    <Stack.Screen name="Login" component={LoginScreen} />
+                ) : (
+                    <>
+                        <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+                        <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+                        <Stack.Screen
+                            name="TankDetail"
+                            component={TankDetailScreen}
+                            options={{
+                                animation: 'slide_from_right',
+                            }}
+                        />
+                        <Stack.Screen
+                            name="BusinessReport"
+                            component={BusinessReportScreen}
+                            options={{
+                                animation: 'slide_from_right',
+                            }}
+                        />
+                        <Stack.Screen
+                            name="DemoSimulation"
+                            component={DemoSimulationScreen}
+                            options={{
+                                animation: 'slide_from_bottom',
+                            }}
+                        />
+                        <Stack.Screen
+                            name="FeedScan"
+                            component={FeedScanScreen}
+                            options={{
+                                animation: 'slide_from_right',
+                            }}
+                        />
+                    </>
+                )}
             </Stack.Navigator>
         </NavigationContainer>
     );
@@ -154,4 +174,3 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
 });
-
